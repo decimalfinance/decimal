@@ -16,7 +16,7 @@ TARGET_DB="${1:-usdc_ops_local}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE="$ROOT/scripts/compose.sh"
 
-"$COMPOSE" up -d --remove-orphans postgres >/dev/null
+"$COMPOSE" ensure-up >/dev/null
 
 # `compose up -d` returns as soon as the container is created. On a cold start
 # Postgres is still running initdb, and the very next psql fails with
@@ -43,6 +43,17 @@ for db in usdc_ops_local usdc_ops_bench usdc_ops_test; do
   fi
 done
 
+# usdc_ops_local is the dev role's. Every other database (bench, test, an eval's)
+# belongs to the agent role, and its schema is applied as that role so what the
+# files create is the agent's too. See db-agent-role.sh.
+SCHEMA_ROLE=usdc_ops
+if [[ "${TARGET_DB}" != "usdc_ops_local" ]]; then
+  psql_admin -tAc "SELECT 1 FROM pg_database WHERE datname = '${TARGET_DB}'" | grep -q 1 \
+    || psql_admin -c "CREATE DATABASE ${TARGET_DB}" >/dev/null
+  "$ROOT/scripts/db-agent-role.sh" "${TARGET_DB}"
+  SCHEMA_ROLE=usdc_ops_agent
+fi
+
 # Apply every schema file in order (000-* is the first-boot database bootstrap;
 # skip it on re-apply). Files must stay idempotent — that contract is what lets
 # this re-run on every make dev.
@@ -55,6 +66,6 @@ for f in "$ROOT"/postgres/init/[0-9]*.sql; do
   base="$(basename "${f}")"
   [[ "${base}" == 000-* ]] && continue
   "$COMPOSE" exec -T -e PGOPTIONS='-c client_min_messages=warning' postgres \
-    psql -v ON_ERROR_STOP=1 -q -U usdc_ops -d "${TARGET_DB}" < "${f}" >/dev/null
+    psql -v ON_ERROR_STOP=1 -q -U "${SCHEMA_ROLE}" -d "${TARGET_DB}" < "${f}" >/dev/null
 done
 echo "schema synced: ${TARGET_DB}"

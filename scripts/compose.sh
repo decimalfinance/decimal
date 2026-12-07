@@ -29,6 +29,24 @@ set -euo pipefail
 MAIN_WORKTREE="$(git worktree list --porcelain 2>/dev/null | head -1 | sed 's/^worktree //')"
 : "${MAIN_WORKTREE:=$(cd "$(dirname "$0")/.." && pwd)}"
 
+# docker-compose.yml takes the superuser password from DECIMAL_DB_PASSWORD with
+# no default, so every compose call needs this machine's file (db-password.sh).
+set -a
+# shellcheck disable=SC1090
+source "$("$(dirname "$0")/db-password.sh")"
+set +a
+
+# `compose.sh ensure-up`: start Postgres only if it isn't running. A plain
+# `up -d` recreates a running container whose settings differ from the file,
+# which would cut every open connection, the dev API's included. Nothing that
+# runs on every make target may do that.
+if [[ "${1:-}" == "ensure-up" ]]; then
+  if [[ "$(docker inspect -f '{{.State.Running}}' usdc-ops-postgres 2>/dev/null || true)" == "true" ]]; then
+    exit 0
+  fi
+  set -- up -d --remove-orphans postgres
+fi
+
 exec docker compose \
   --project-name decimal \
   --project-directory "$MAIN_WORKTREE" \

@@ -32,11 +32,20 @@ Code comments that cite a `*-research` document refer to a research folder that 
 
 One Docker Postgres on port `54329` holds three databases that cannot see each other.
 
-| Database | Used by | API | Frontend |
-|---|---|---|---|
-| `usdc_ops_local` | `make dev`, what a human looks at | `:3100` | `:5174` |
-| `usdc_ops_bench` | `make bench`, what an agent drives | `:3200` | `:5274` |
-| `usdc_ops_test` | `make test`, truncated on every run | | |
+| Database | Used by | Role | API | Frontend |
+|---|---|---|---|---|
+| `usdc_ops_local` | `make dev`, what a human looks at | `usdc_ops` | `:3100` | `:5174` |
+| `usdc_ops_bench` | `make bench`, what an agent drives | `usdc_ops_agent` | `:3200` | `:5274` |
+| `usdc_ops_test` | `make test`, truncated on every run | `usdc_ops_agent` | | |
+
+**Passwords are per machine and never in the repo** (it is public, and the old dev password is in its history). `scripts/db-password.sh` makes `~/.config/decimal/postgres-password.env` (mode 0600, two random values) the first time any of `make dev`, `make bench`, `make test` or `scripts/compose.sh` runs, and keeps it after that. `docker-compose.yml` reads the superuser password from it with no default, and the Makefile and `scripts/bench.sh` build every `DATABASE_URL` from it, so `api/.env` holds none.
+
+A role's password is cluster-wide, so two roles keep the bench and the tests off the dev one:
+
+- `usdc_ops` (`DECIMAL_DB_PASSWORD`) is the superuser and owns `usdc_ops_local`. Only `make dev` moves it: `scripts/db-move-dev-password.sh` checks whether this machine's password already works over TCP inside the container and, if not, keeps the stored hash in memory, sets the new password through the container's socket (which needs none), and checks it. If the check fails it puts the kept hash back, says the old password still works, and `make dev` stops. Rows are never touched.
+- `usdc_ops_agent` (`DECIMAL_AGENT_DB_PASSWORD`) is a plain login role. For every database but `usdc_ops_local`, `scripts/db-setup.sh` calls `scripts/db-agent-role.sh`, which creates the role if it is missing and makes it the owner of the database, its schemas and their objects, then applies the schema files as that role. The bench, the tests and the evals connect as it. `api/tests/db-password.test.ts` proves the file and the move, the move against a throwaway Postgres of its own.
+
+Nothing on every run recreates the container: `scripts/compose.sh ensure-up` starts Postgres only when it isn't running, because `compose up -d` would recreate a running container whose settings changed.
 
 `api/src/index.ts` starts the HTTP server and then four background workers:
 

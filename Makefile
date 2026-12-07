@@ -16,7 +16,19 @@ SHELL := /bin/zsh
 DEV_DB   := usdc_ops_local
 BENCH_DB := usdc_ops_bench
 TEST_DB  := usdc_ops_test
-PG       := postgresql://usdc_ops:usdc_ops@127.0.0.1:54329
+PG_HOST  := 127.0.0.1:54329
+
+# Passwords are per machine, never in the repo: scripts/db-password.sh makes
+# ~/.config/decimal/postgres-password.env (0600, random) on first use and
+# prints its path. Two roles share the one Postgres:
+#
+#   usdc_ops        DECIMAL_DB_PASSWORD        usdc_ops_local, make dev only.
+#                   make dev moves it to this password the first time
+#                   (scripts/db-move-dev-password.sh).
+#   usdc_ops_agent  DECIMAL_AGENT_DB_PASSWORD  bench, test, every other database
+#                   (scripts/db-agent-role.sh). Never touches the dev role.
+DB_PASSWORDS := source "$$(./scripts/db-password.sh)"
+AGENT_PG     := postgresql://usdc_ops_agent:$${DECIMAL_AGENT_DB_PASSWORD}@$(PG_HOST)
 
 # Which database sync-postgres-schema targets. Internal.
 DB ?= $(DEV_DB)
@@ -39,9 +51,11 @@ DB ?= $(DEV_DB)
 dev: deps ## start everything (db + api + web) -> localhost:5174
 	set -euo pipefail; \
 	if [[ -f api/.env ]]; then set -a; source api/.env; set +a; fi; \
-	export DATABASE_URL="$(PG)/$(DEV_DB)?schema=public"; \
+	$(DB_PASSWORDS); \
 	export PORT=3100; \
 	$(MAKE) sync-postgres-schema DB=$(DEV_DB); \
+	./scripts/db-move-dev-password.sh || exit 1; \
+	export DATABASE_URL="postgresql://usdc_ops:$${DECIMAL_DB_PASSWORD}@$(PG_HOST)/$(DEV_DB)?schema=public"; \
 	(cd api && npm run prisma:generate >/dev/null) || { \
 	  echo ""; \
 	  echo "prisma generate failed. Its output was hidden; run it directly to see why:"; \
@@ -60,7 +74,8 @@ stop: ## stop everything, including docker
 
 test: ## run all tests
 	set -euo pipefail && \
-	export DATABASE_URL="$(PG)/$(TEST_DB)?schema=public" && \
+	$(DB_PASSWORDS) && \
+	export DATABASE_URL="$(AGENT_PG)/$(TEST_DB)?schema=public" && \
 	$(MAKE) sync-postgres-schema DB=$(TEST_DB) && \
 	(cd api && npm run prisma:generate >/dev/null && npm run typecheck && npm test) && \
 	(cd frontend && npm run build)
@@ -68,7 +83,8 @@ test: ## run all tests
 test-one: ## run one API test file against the test database: make test-one FILE=tests/x.test.ts [NAME=pattern]
 	set -euo pipefail && \
 	test -n "$(FILE)" || { echo "usage: make test-one FILE=tests/<name>.test.ts"; exit 1; } && \
-	export DATABASE_URL="$(PG)/$(TEST_DB)?schema=public" && \
+	$(DB_PASSWORDS) && \
+	export DATABASE_URL="$(AGENT_PG)/$(TEST_DB)?schema=public" && \
 	$(MAKE) sync-postgres-schema DB=$(TEST_DB) && \
 	(cd api && npm run prisma:generate >/dev/null && NODE_ENV=test OPENAI_API_KEY= ANTHROPIC_API_KEY= XERO_CLIENT_ID= XERO_CLIENT_SECRET= INBOUND_EMAIL_DOMAIN=bills.decimal.test RESEND_INBOUND_WEBHOOK_SECRET="whsec_$$(printf 'decimal-test-only-not-a-secret' | base64)" npx tsx --test --test-concurrency=1 $(if $(NAME),--test-name-pattern="$(NAME)") $(FILE))
 

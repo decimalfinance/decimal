@@ -8,7 +8,9 @@ services:
     environment:
       POSTGRES_DB: usdc_ops
       POSTGRES_USER: usdc_ops
-      POSTGRES_PASSWORD: usdc_ops
+      # This machine's own, from ~/.config/decimal/postgres-password.env.
+      # scripts/compose.sh loads it; there is deliberately no default.
+      POSTGRES_PASSWORD: ${DECIMAL_DB_PASSWORD:?run docker compose through scripts/compose.sh, which loads this machine's password}
     volumes:
       - ./postgres/init:/docker-entrypoint-initdb.d
       - postgres_data:/var/lib/postgresql/data

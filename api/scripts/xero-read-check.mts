@@ -6,7 +6,8 @@
 // and never a token.
 //
 // Run from api/, with the bench up and Xero signed in for the organisation:
-//   DATABASE_URL=postgresql://usdc_ops:usdc_ops@127.0.0.1:54329/usdc_ops_bench \
+//   source ~/.config/decimal/postgres-password.env
+//   DATABASE_URL=postgresql://usdc_ops_agent:$DECIMAL_AGENT_DB_PASSWORD@127.0.0.1:54329/usdc_ops_bench \
 //     npx tsx scripts/xero-read-check.mts <organizationId> [out.json]
 //
 // It refuses to run against anything but the bench: reading renews the sign-in,

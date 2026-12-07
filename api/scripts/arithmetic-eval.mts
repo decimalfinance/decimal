@@ -12,7 +12,8 @@
 // leave the bill's figures adding up.
 //
 // Run from api/, with the bench up (`make bench`):
-//   DATABASE_URL=postgresql://usdc_ops:usdc_ops@127.0.0.1:54329/usdc_ops_bench npx tsx scripts/arithmetic-eval.mts [caseId ...]
+//   source ~/.config/decimal/postgres-password.env
+//   DATABASE_URL=postgresql://usdc_ops_agent:$DECIMAL_AGENT_DB_PASSWORD@127.0.0.1:54329/usdc_ops_bench npx tsx scripts/arithmetic-eval.mts [caseId ...]
 //
 // It refuses to run against anything but the bench.
 import { randomBytes } from 'node:crypto';

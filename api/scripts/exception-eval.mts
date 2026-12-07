@@ -10,7 +10,8 @@
 //
 // Run from api/, with the bench up (`make bench`):
 //   set -a; source .env; set +a
-//   DATABASE_URL=postgresql://usdc_ops:usdc_ops@127.0.0.1:54329/usdc_ops_bench npx tsx scripts/exception-eval.mts [caseId ...]
+//   source ~/.config/decimal/postgres-password.env
+//   DATABASE_URL=postgresql://usdc_ops_agent:$DECIMAL_AGENT_DB_PASSWORD@127.0.0.1:54329/usdc_ops_bench npx tsx scripts/exception-eval.mts [caseId ...]
 //
 // It refuses to run against anything but the bench: it seeds organizations and
 // uploads documents, and none of that belongs in anyone's own data.

@@ -27,9 +27,9 @@ Run from the repo root. These are the whole surface. Check `make help` if in dou
 
 | Command | What it does |
 |---|---|
-| `make dev` | Postgres, API on `:3100`, frontend on `:5174`, against `usdc_ops_local`. |
-| `make bench` | Background hot-reloading stack for agents: API `:3200`, frontend `:5274`, database `usdc_ops_bench`, fake Squads chain. |
-| `make test` | API typecheck, API tests against `usdc_ops_test`, frontend build. |
+| `make dev` | Postgres, API on `:3100`, frontend on `:5174`, against `usdc_ops_local` as the dev role. The first run moves that role to this machine's own password. |
+| `make bench` | Background hot-reloading stack for agents: API `:3200`, frontend `:5274`, database `usdc_ops_bench` as the agent role, fake Squads chain. |
+| `make test` | API typecheck, API tests against `usdc_ops_test` as the agent role, frontend build. |
 | `make verify` | Before committing UI work: every flow in `scripts/drive/flows/` and the route smoke on the bench, then `make test`. |
 | `make test-one FILE=tests/x.test.ts` | One API test file against `usdc_ops_test`, for iterating. `make test` still gates a commit. |
 | `make reset` | Wipes dev and bench data. Schema stays. |
@@ -75,6 +75,8 @@ What enforces each rule. "Nothing" is a known gap. When the same mistake is corr
 ## Config and secrets
 
 Committed, non-secret config: `config/api.config.json` and `frontend/src/public-config.json`. Secrets live in `api/.env`, which is gitignored. `config.ts` refuses the fake-chain and dev-auth flags in production.
+
+The database passwords are per machine, in `~/.config/decimal/postgres-password.env` (0600, random, made on first use by `scripts/db-password.sh`); no tracked file holds one, and `api/.env` needs no `DATABASE_URL`. `make dev` connects as the dev role `usdc_ops` and moves it to this machine's password the first time (`scripts/db-move-dev-password.sh`). `make bench`, `make test` and every database but `usdc_ops_local` use the agent role `usdc_ops_agent` (`scripts/db-agent-role.sh`), so an agent never needs or changes the dev role's password. Run `docker compose` only through `scripts/compose.sh`, which loads the file. See Runtime in `docs/ARCHITECTURE.md`.
 
 Dev sign-in for testing: the `/dev-login` page, or `POST /auth/dev/seed` (with `DEV_AUTH_SECRET` from `api/.env`) to build a team and get a session per person. A seeded person signs in later through ordinary `POST /auth/register` with any password: a passwordless `@dev.decimal.test` account claims it on first use. Only `@dev.decimal.test` addresses work.
 

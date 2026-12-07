@@ -65,7 +65,10 @@ start_api() {
   (
     cd "$ROOT/api"
     if [[ -f .env ]]; then set -a && source .env && set +a; fi
-    export DATABASE_URL="postgresql://usdc_ops:usdc_ops@127.0.0.1:54329/$BENCH_DB?schema=public"
+    # The agent role, never the dev one: its password is this machine's own
+    # (scripts/db-password.sh), and db-setup.sh gave it the bench database.
+    source "$("$ROOT/scripts/db-password.sh")"
+    export DATABASE_URL="postgresql://usdc_ops_agent:${DECIMAL_AGENT_DB_PASSWORD}@127.0.0.1:54329/$BENCH_DB?schema=public"
     export PORT=$API_PORT
     # Fake Squads chain: treasuries + the release ceremony run in memory with
     # no real RPC and no real USDC, so release-time policy is testable.

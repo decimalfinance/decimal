@@ -16,10 +16,10 @@
 //
 // Run from api/. It uses its own database, because a running API sweeps any setup
 // it finds, and that API would use the real connector:
-//   docker exec usdc-ops-postgres sh -c 'createdb -U "$POSTGRES_USER" usdc_eval_test'
-//   (cd .. && make sync-postgres-schema DB=usdc_eval_test)
+//   (cd .. && make sync-postgres-schema DB=usdc_eval_test)   # creates it, as the agent role's
 //   node ../synthetic_data/setup-eval/generate.mjs
-//   DATABASE_URL=postgresql://usdc_ops:usdc_ops@127.0.0.1:54329/usdc_eval_test npx tsx scripts/setup-eval.mts [scenarioId ...]
+//   source ~/.config/decimal/postgres-password.env
+//   DATABASE_URL=postgresql://usdc_ops_agent:$DECIMAL_AGENT_DB_PASSWORD@127.0.0.1:54329/usdc_eval_test npx tsx scripts/setup-eval.mts [scenarioId ...]
 //
 // Results go to outputs/research/integrations-agent/evals/<run>/, gitignored.
 import { AsyncLocalStorage } from 'node:async_hooks';

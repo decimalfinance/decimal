@@ -31,7 +31,7 @@ END $$;
 SQL
 )
 
-"$COMPOSE" up -d --remove-orphans postgres >/dev/null
+"$COMPOSE" ensure-up >/dev/null
 
 for db in "$@"; do
   exists="$("$COMPOSE" exec -T postgres psql -qtA -U usdc_ops -d postgres \

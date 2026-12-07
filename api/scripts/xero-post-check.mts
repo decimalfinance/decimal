@@ -4,7 +4,8 @@
 //
 // The team is a seeded one with Xero set up and Go pressed. Its seed response (with the
 // sessions, never printed) is the JSON file XERO_POST_TEAM names. Run from api/:
-//   XERO_POST_TEAM=/path/to/team.json DATABASE_URL=postgresql://usdc_ops:usdc_ops@127.0.0.1:54329/usdc_ops_bench \
+//   source ~/.config/decimal/postgres-password.env
+//   XERO_POST_TEAM=/path/to/team.json DATABASE_URL=postgresql://usdc_ops_agent:$DECIMAL_AGENT_DB_PASSWORD@127.0.0.1:54329/usdc_ops_bench \
 //     npx tsx scripts/xero-post-check.mts <scenario...>
 // Scenarios, run in the order given:
 //   fresh     a new vendor: a contact is made; two Categories and tax
